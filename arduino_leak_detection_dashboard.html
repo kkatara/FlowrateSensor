@@ -1,0 +1,330 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); }
+  .dash { padding: 1rem 0; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+  .top-bar h2 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); display: flex; align-items: center; gap: 8px; }
+  .status-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: var(--border-radius-md); }
+  .badge-ok { background: var(--color-background-success); color: var(--color-text-success); }
+  .badge-alert { background: var(--color-background-danger); color: var(--color-text-danger); }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 1rem; }
+  .metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+  .metric-value { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .metric-unit { font-size: 13px; color: var(--color-text-secondary); font-weight: 400; }
+  .metric-diff { font-size: 12px; margin-top: 4px; }
+  .diff-ok { color: var(--color-text-success); }
+  .diff-warn { color: var(--color-text-danger); }
+  .cards-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.5rem; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+  .card-title { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .gauge-wrap { position: relative; height: 110px; display: flex; align-items: center; justify-content: center; }
+  .gauge-label { text-align: center; }
+  .gauge-val { font-size: 26px; font-weight: 500; color: var(--color-text-primary); }
+  .gauge-sub { font-size: 12px; color: var(--color-text-secondary); }
+  .chart-card { margin-bottom: 1.5rem; }
+  .chart-card .card-title { margin-bottom: 8px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--color-text-secondary); margin-bottom: 12px; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; }
+  .log-section { }
+  .log-title { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 170px; overflow-y: auto; }
+  .log-row { font-size: 12px; padding: 8px 10px; border-radius: var(--border-radius-md); background: var(--color-background-secondary); display: flex; align-items: center; gap: 10px; color: var(--color-text-secondary); }
+  .log-row.alert-row { background: var(--color-background-danger); color: var(--color-text-danger); }
+  .log-time { min-width: 56px; font-size: 11px; opacity: 0.7; }
+  .conn-bar { display: flex; align-items: center; gap: 10px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 14px; margin-bottom: 1.5rem; font-size: 13px; color: var(--color-text-secondary); }
+  .conn-bar select, .conn-bar input { font-size: 13px; }
+  .conn-bar input[type=text] { flex: 1; min-width: 0; }
+  .connect-btn { font-size: 13px; padding: 6px 14px; }
+  .pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3B6D11; animation: blink 1.2s infinite; }
+  .pulse.red { background: #A32D2D; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .port-status { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+</style>
+
+<div class="dash">
+  <div class="top-bar">
+    <h2><i class="ti ti-droplet" aria-hidden="true"></i> WaterGuard — Leak Detection</h2>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="port-status"><span class="pulse" id="connDot"></span><span id="connLabel" style="color:var(--color-text-secondary)">Disconnected</span></div>
+      <div class="status-badge badge-ok" id="statusBadge"><i class="ti ti-check" aria-hidden="true"></i> <span id="statusText">No Leak</span></div>
+    </div>
+  </div>
+
+  <div class="conn-bar">
+    <i class="ti ti-usb" aria-hidden="true"></i>
+    <label style="font-size:13px;color:var(--color-text-secondary);white-space:nowrap;">Serial port</label>
+    <select id="portSelect" style="flex:1;min-width:0;">
+      <option value="">Select port…</option>
+    </select>
+    <button class="connect-btn" id="connectBtn" onclick="toggleConnect()">Connect</button>
+    <button class="connect-btn" onclick="injectDemo()" title="Simulate Arduino data"><i class="ti ti-player-play" aria-hidden="true"></i> Demo</button>
+  </div>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label"><i class="ti ti-arrow-up-circle" aria-hidden="true"></i> Upstream flow</div>
+      <div class="metric-value" id="m1">—<span class="metric-unit"> L/m</span></div>
+      <div class="metric-diff" id="m1t" style="font-size:11px;color:var(--color-text-secondary);">Sensor 1</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="ti ti-arrow-down-circle" aria-hidden="true"></i> Downstream flow</div>
+      <div class="metric-value" id="m2">—<span class="metric-unit"> L/m</span></div>
+      <div class="metric-diff" id="m2t" style="font-size:11px;color:var(--color-text-secondary);">Sensor 2</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="ti ti-arrow-autofit-down" aria-hidden="true"></i> Flow loss</div>
+      <div class="metric-value" id="mLoss" style="color:var(--color-text-primary);">—<span class="metric-unit"> L/m</span></div>
+      <div class="metric-diff" id="mLossPct">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label"><i class="ti ti-clock" aria-hidden="true"></i> Readings</div>
+      <div class="metric-value" id="mCount">0</div>
+      <div class="metric-diff" style="font-size:11px;color:var(--color-text-secondary);">total samples</div>
+    </div>
+  </div>
+
+  <div class="cards-row">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-arrow-up-circle" aria-hidden="true"></i> Upstream (Sensor 1)</div>
+      <div class="gauge-wrap">
+        <svg id="gauge1" width="110" height="110" viewBox="0 0 110 110"></svg>
+        <div class="gauge-label" style="position:absolute;">
+          <div class="gauge-val" id="gv1">0</div>
+          <div class="gauge-sub">L/min</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-arrow-down-circle" aria-hidden="true"></i> Downstream (Sensor 2)</div>
+      <div class="gauge-wrap">
+        <svg id="gauge2" width="110" height="110" viewBox="0 0 110 110"></svg>
+        <div class="gauge-label" style="position:absolute;">
+          <div class="gauge-val" id="gv2">0</div>
+          <div class="gauge-sub">L/min</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card chart-card">
+    <div class="card-title"><i class="ti ti-chart-line" aria-hidden="true"></i> Flow rate over time</div>
+    <div class="legend">
+      <span><span class="dot" style="background:#185FA5;"></span>Upstream</span>
+      <span><span class="dot" style="background:#0F6E56;"></span>Downstream</span>
+      <span><span class="dot" style="background:#993C1D;"></span>Alert threshold (90%)</span>
+    </div>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="flowChart" role="img" aria-label="Line chart of upstream and downstream flow rates over time"></canvas>
+    </div>
+  </div>
+
+  <div class="card log-section">
+    <div class="log-title"><i class="ti ti-terminal" aria-hidden="true"></i> Serial log</div>
+    <div class="log-list" id="logList">
+      <div class="log-row"><span class="log-time">—</span><span>Waiting for Arduino connection…</span></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let port = null, reader = null, reading = false;
+let count = 0, leakCount = 0;
+let upArr = [], downArr = [], labArr = [];
+const MAX = 40;
+
+const flowChart = new Chart(document.getElementById('flowChart'), {
+  type: 'line',
+  data: {
+    labels: labArr,
+    datasets: [
+      { label: 'Upstream', data: upArr, borderColor: '#185FA5', backgroundColor: 'rgba(24,95,165,0.08)', tension: 0.35, pointRadius: 2, borderWidth: 2 },
+      { label: 'Downstream', data: downArr, borderColor: '#0F6E56', backgroundColor: 'rgba(15,110,86,0.08)', tension: 0.35, pointRadius: 2, borderWidth: 2 },
+      { label: 'Alert threshold', data: [], borderColor: '#993C1D', borderDash: [4,3], borderWidth: 1.5, pointRadius: 0, tension: 0 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { font: { size: 11 }, maxTicksLimit: 10, color: '#888780' }, grid: { color: 'rgba(136,135,128,0.12)' } },
+      y: { min: 0, ticks: { font: { size: 11 }, color: '#888780' }, grid: { color: 'rgba(136,135,128,0.12)' }, title: { display: true, text: 'L/min', font: { size: 11 }, color: '#888780' } }
+    }
+  }
+});
+
+function drawGauge(svgId, value, max, color) {
+  const svg = document.getElementById(svgId);
+  svg.innerHTML = '';
+  const r = 44, cx = 55, cy = 58;
+  const startAngle = -210, endAngle = 30;
+  const range = endAngle - startAngle;
+  const pct = Math.min(value / max, 1);
+  function polar(deg, radius) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return [cx + radius * Math.cos(rad), cy + radius * Math.sin(rad)];
+  }
+  function arc(from, to, r, stroke, sw, dash='') {
+    const [x1,y1] = polar(from, r), [x2,y2] = polar(to, r);
+    const large = (to - from > 180) ? 1 : 0;
+    const el = document.createElementNS('http://www.w3.org/2000/svg','path');
+    el.setAttribute('d', `M${x1},${y1} A${r},${r} 0 ${large} 1 ${x2},${y2}`);
+    el.setAttribute('stroke', stroke); el.setAttribute('stroke-width', sw);
+    el.setAttribute('fill', 'none'); el.setAttribute('stroke-linecap', 'round');
+    if (dash) el.setAttribute('stroke-dasharray', dash);
+    svg.appendChild(el);
+  }
+  arc(startAngle, endAngle, r, 'rgba(136,135,128,0.18)', 8);
+  if (pct > 0) arc(startAngle, startAngle + pct * range, r, color, 8);
+  for (let i = 0; i <= 10; i++) {
+    const deg = startAngle + (i/10) * range;
+    const [ax,ay] = polar(deg, r+4), [bx,by] = polar(deg, r+8);
+    const tick = document.createElementNS('http://www.w3.org/2000/svg','line');
+    tick.setAttribute('x1',ax); tick.setAttribute('y1',ay);
+    tick.setAttribute('x2',bx); tick.setAttribute('y2',by);
+    tick.setAttribute('stroke','rgba(136,135,128,0.3)'); tick.setAttribute('stroke-width','1');
+    svg.appendChild(tick);
+  }
+}
+
+function updateUI(f1, f2, isLeak) {
+  count++;
+  const loss = Math.max(0, f1 - f2);
+  const pct = f1 > 0 ? ((loss / f1) * 100).toFixed(1) : '0.0';
+
+  document.getElementById('m1').innerHTML = f1.toFixed(2) + '<span class="metric-unit"> L/m</span>';
+  document.getElementById('m2').innerHTML = f2.toFixed(2) + '<span class="metric-unit"> L/m</span>';
+  document.getElementById('mLoss').innerHTML = loss.toFixed(2) + '<span class="metric-unit"> L/m</span>';
+  document.getElementById('mLossPct').textContent = pct + '% loss';
+  document.getElementById('mLossPct').className = 'metric-diff ' + (isLeak ? 'diff-warn' : 'diff-ok');
+  document.getElementById('mCount').textContent = count;
+
+  document.getElementById('gv1').textContent = f1.toFixed(1);
+  document.getElementById('gv2').textContent = f2.toFixed(1);
+
+  const max = Math.max(f1, f2, 5);
+  drawGauge('gauge1', f1, max, '#185FA5');
+  drawGauge('gauge2', f2, max, isLeak ? '#993C1D' : '#0F6E56');
+
+  const now = new Date();
+  const ts = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + ':' + now.getSeconds().toString().padStart(2,'0');
+
+  if (labArr.length >= MAX) { labArr.shift(); upArr.shift(); downArr.shift(); flowChart.data.datasets[2].data.shift(); }
+  labArr.push(ts); upArr.push(parseFloat(f1.toFixed(2))); downArr.push(parseFloat(f2.toFixed(2)));
+  flowChart.data.datasets[2].data.push(parseFloat((f1 * 0.9).toFixed(2)));
+  flowChart.update();
+
+  const badge = document.getElementById('statusBadge');
+  const statusText = document.getElementById('statusText');
+  if (isLeak) {
+    badge.className = 'status-badge badge-alert';
+    badge.querySelector('i').className = 'ti ti-alert-triangle';
+    statusText.textContent = 'Leak Detected!';
+    leakCount++;
+  } else {
+    badge.className = 'status-badge badge-ok';
+    badge.querySelector('i').className = 'ti ti-check';
+    statusText.textContent = 'No Leak';
+  }
+
+  addLog(ts, `Upstream: ${f1.toFixed(2)} L/min | Downstream: ${f2.toFixed(2)} L/min`, isLeak);
+}
+
+function addLog(ts, msg, isAlert) {
+  const list = document.getElementById('logList');
+  if (list.children.length === 1 && list.children[0].textContent.includes('Waiting')) list.innerHTML = '';
+  const row = document.createElement('div');
+  row.className = 'log-row' + (isAlert ? ' alert-row' : '');
+  row.innerHTML = `<span class="log-time">${ts}</span><span>${(isAlert ? '⚠ ALERT — ' : '') + msg}</span>`;
+  list.prepend(row);
+  while (list.children.length > 60) list.removeChild(list.lastChild);
+}
+
+function setConnected(v) {
+  const dot = document.getElementById('connDot');
+  const label = document.getElementById('connLabel');
+  dot.className = 'pulse' + (v ? '' : ' red');
+  dot.style.background = v ? '#3B6D11' : '#A32D2D';
+  label.textContent = v ? 'Connected' : 'Disconnected';
+  document.getElementById('connectBtn').textContent = v ? 'Disconnect' : 'Connect';
+}
+
+async function toggleConnect() {
+  if (port) { await stopReading(); return; }
+  if (!('serial' in navigator)) { alert('Web Serial API not supported.\nUse Chrome/Edge on desktop.\nOr click Demo to simulate data.'); return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600 });
+    setConnected(true);
+    reading = true;
+    readLoop();
+  } catch(e) { port = null; alert('Could not open port: ' + e.message); }
+}
+
+async function stopReading() {
+  reading = false;
+  try { if (reader) { await reader.cancel(); reader = null; } } catch(e) {}
+  try { if (port) { await port.close(); } } catch(e) {}
+  port = null;
+  setConnected(false);
+}
+
+async function readLoop() {
+  const decoder = new TextDecoderStream();
+  port.readable.pipeTo(decoder.writable);
+  const stream = decoder.readable;
+  reader = stream.getReader();
+  let buf = '';
+  try {
+    while (reading) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) parseLine(line.trim());
+    }
+  } catch(e) { if (reading) console.warn('Read error', e); }
+}
+
+function parseLine(line) {
+  if (!line) return;
+  const m = line.match(/Upstream Flow:\s*([\d.]+)\s*L\/min\s*\|\s*Downstream Flow:\s*([\d.]+)\s*L\/min/i);
+  if (m) {
+    const f1 = parseFloat(m[1]), f2 = parseFloat(m[2]);
+    const isLeak = line.includes('ALERT') || (f2 < f1 * 0.9);
+    updateUI(f1, f2, isLeak);
+  } else if (line.toLowerCase().includes('alert') || line.toLowerCase().includes('leak')) {
+    const ts = new Date().toTimeString().slice(0,8);
+    addLog(ts, line, true);
+  }
+}
+
+let demoTimer = null;
+function injectDemo() {
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; document.querySelector('button[onclick="injectDemo()"]').innerHTML = '<i class="ti ti-player-play" aria-hidden="true"></i> Demo'; return; }
+  setConnected(true);
+  document.querySelector('button[onclick="injectDemo()"]').innerHTML = '<i class="ti ti-player-pause" aria-hidden="true"></i> Stop';
+  let tick = 0;
+  demoTimer = setInterval(() => {
+    tick++;
+    const f1 = 4 + 2 * Math.sin(tick * 0.15) + Math.random() * 0.3;
+    const leakNow = tick % 20 > 14;
+    const f2 = leakNow ? f1 * (0.7 + Math.random() * 0.15) : f1 * (0.92 + Math.random() * 0.07);
+    updateUI(f1, f2, f2 < f1 * 0.9);
+  }, 1100);
+}
+
+async function populatePorts() {
+  if (!('serial' in navigator)) return;
+  const ports = await navigator.serial.getPorts();
+  const sel = document.getElementById('portSelect');
+  ports.forEach((p,i) => { const o = document.createElement('option'); o.value = i; o.textContent = 'Port ' + (i+1); sel.appendChild(o); });
+}
+populatePorts();
+drawGauge('gauge1', 0, 10, '#185FA5');
+drawGauge('gauge2', 0, 10, '#0F6E56');
+</script>
